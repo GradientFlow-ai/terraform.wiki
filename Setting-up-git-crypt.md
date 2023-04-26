@@ -68,3 +68,41 @@ To use `git-crypt` with your GitHub Actions workflow, you'll need to follow thes
 Now your GitHub Actions workflow should be able to decrypt the Terraform state files during the `plan` job.
 
 See the page on creating a GPG key for how to do that.
+
+If you didn't use a passphrase for your GPG key, you can simply remove the `-p` flag and the passphrase input when running `git-crypt unlock` in your GitHub Actions workflow. Here's the updated code:
+
+```yaml
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    # ...
+
+    steps:
+      # ...
+      - name: Install git-crypt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-crypt
+
+      - name: Import GPG key
+        run: |
+          echo "${{ secrets.ACTIONS_GPG_PRIVATE_KEY }}" | gpg --import --batch
+        env:
+          ACTIONS_GPG_PRIVATE_KEY: ${{ secrets.ACTIONS_GPG_PRIVATE_KEY }}
+
+      - name: Unlock encrypted files with git-crypt
+        run: git-crypt unlock
+        env:
+          ACTIONS_GPG_PASSPHRASE: ${{ secrets.ACTIONS_GPG_PASSPHRASE }}
+
+      # ... Rest of the steps
+```
+
+With this change, your GitHub Actions workflow will still be able to use `git-crypt unlock` without the need for a passphrase. However, keep in mind that not using a passphrase for your GPG key reduces the security of the key. Anyone who gets access to the private key can use it without knowing the passphrase.
+
+### Triggering It to Run
+When you add a new .gitattributes file or update the existing one with new rules for git-crypt, the new encryption rules will only be applied to the files in subsequent commits. The files in the existing commits and the remote repository will not be automatically encrypted.
+
+To apply the encryption rules to the files in your repository, you need to touch and re-commit the files you want to encrypt.
+
+After that, GitHub will automatically decrypt the file during the run, without ever exposing your secrets. It's magic.
